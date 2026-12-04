@@ -1,12 +1,14 @@
 import { readFile, writeFile } from "node:fs/promises";
 
-function readTimestamp(timestamp) {
+function readTimestamp(timestamp, index) {
   const parts = /^(\d{2,}):([0-5]\d):([0-5]\d),(\d{3})$/.exec(timestamp);
-  if (!parts) throw new Error(`Horário inválido: ${timestamp}`);
+  if (!parts) throw new Error(`Horário inválido no bloco ${index}: ${timestamp}`);
 
   const [hours, minutes, seconds, milliseconds] = parts.slice(1).map(Number);
   const total = ((hours * 60 + minutes) * 60 + seconds) * 1000 + milliseconds;
-  if (!Number.isSafeInteger(total)) throw new Error(`Horário fora do intervalo: ${timestamp}`);
+  if (!Number.isSafeInteger(total)) {
+    throw new Error(`Horário fora do intervalo no bloco ${index}: ${timestamp}`);
+  }
   return total;
 }
 
@@ -33,8 +35,8 @@ function shiftSubtitles(source, offset) {
     }
 
     const [, startTime, endTime, settings = ""] = times;
-    const start = readTimestamp(startTime) + offset;
-    const end = readTimestamp(endTime) + offset;
+    const start = readTimestamp(startTime, index) + offset;
+    const end = readTimestamp(endTime, index) + offset;
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end < start) {
       throw new Error(`Intervalo inválido no bloco ${index}`);
     }
@@ -66,7 +68,10 @@ try {
     console.log(`Legenda salva em ${output}`);
   }
 } catch (error) {
-  const message = error.code === "EEXIST" ? "O arquivo de saída já existe. Escolha outro nome." : error.message;
-  console.error(message);
+  const messages = {
+    EEXIST: "O arquivo de saída já existe. Escolha outro nome.",
+    ERR_ENCODING_INVALID_ENCODED_DATA: "A legenda de entrada precisa estar em UTF-8. Salve o SRT nessa codificação e tente novamente.",
+  };
+  console.error(messages[error.code] ?? error.message);
   process.exitCode = 1;
 }
